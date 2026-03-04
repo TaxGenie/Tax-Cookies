@@ -1,0 +1,2 @@
+PERPLEXITY_API_KEY = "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"
+MODEL_NAME = "sonar"

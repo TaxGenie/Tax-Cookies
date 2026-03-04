@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tax Cookies — Where Every Tax Query Finds an Answer</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚖️</text></svg>" />
+  <style>
+    body { margin: 0; display: flex; min-height: 100vh; background: #0F1117; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 260px; min-width: 260px; background: #13151F;
+      border-right: 1px solid rgba(255,255,255,0.07);
+      display: flex; flex-direction: column;
+      position: fixed; top: 0; left: 0; height: 100vh;
+      z-index: 100; transition: transform 0.3s ease;
+    }
+    .sidebar-logo {
+      padding: 18px 16px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .sidebar-logo span { font-size: 22px; }
+    .sidebar-logo strong { color: #C9A84C; font-size: 16px; font-family: Georgia, serif; }
+    .sidebar-new-btn {
+      margin: 12px; padding: 10px 14px;
+      background: rgba(26,35,126,0.4); border: 1px solid rgba(26,35,126,0.6);
+      border-radius: 8px; color: #90A4AE; font-size: 13px; cursor: pointer;
+      text-align: left; transition: all 0.2s;
+    }
+    .sidebar-new-btn:hover { background: rgba(26,35,126,0.7); color: #fff; }
+    .sidebar-section-label {
+      padding: 8px 16px 4px;
+      font-size: 11px; color: rgba(144,164,174,0.5);
+      text-transform: uppercase; letter-spacing: 1px;
+    }
+    .sidebar-history { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+    .sidebar-history::-webkit-scrollbar { width: 4px; }
+    .sidebar-history::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+    .history-item {
+      padding: 9px 12px; border-radius: 8px; cursor: pointer;
+      transition: background 0.15s; margin-bottom: 2px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .history-item:hover { background: rgba(255,255,255,0.06); }
+    .history-item.active { background: rgba(26,35,126,0.35); }
+    .history-item-title {
+      font-size: 13px; color: #90A4AE; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; flex: 1;
+    }
+    .history-item:hover .history-item-title { color: #ccc; }
+    .history-item-del {
+      display: none; background: none; border: none;
+      color: rgba(239,83,80,0.6); cursor: pointer; font-size: 14px;
+      padding: 0 0 0 6px; line-height: 1;
+    }
+    .history-item:hover .history-item-del { display: block; }
+    .history-item-del:hover { color: #EF5350; }
+    .history-date-group {
+      font-size: 11px; color: rgba(144,164,174,0.4);
+      padding: 10px 12px 4px; text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .sidebar-user { border-top: 1px solid rgba(255,255,255,0.07); padding: 14px 16px; }
+    .sidebar-user-email {
+      font-size: 12px; color: #546E7A; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; margin-bottom: 8px;
+    }
+    .sidebar-credits { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .credits-badge {
+      font-size: 12px; font-weight: 600; padding: 3px 10px;
+      border-radius: 20px; background: rgba(26,35,126,0.4);
+      border: 1px solid rgba(26,35,126,0.7); color: #90CAF9;
+    }
+    .credits-badge.warn  { background: rgba(230,81,0,0.2); border-color: rgba(255,111,0,0.4); color: #FFCC80; }
+    .credits-badge.empty { background: rgba(183,28,28,0.2); border-color: rgba(229,57,53,0.4); color: #FFCDD2; }
+    .credits-reset { font-size: 11px; color: rgba(144,164,174,0.4); }
+
+    /* ── BUY CREDITS BUTTON (sidebar) ── */
+    .sidebar-buy-btn {
+      width: 100%; padding: 7px; border-radius: 7px; margin-bottom: 10px;
+      background: linear-gradient(135deg, rgba(201,168,76,0.15), rgba(201,168,76,0.08));
+      border: 1px solid rgba(201,168,76,0.35);
+      color: #C9A84C; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s; letter-spacing: 0.3px;
+    }
+    .sidebar-buy-btn:hover {
+      background: linear-gradient(135deg, rgba(201,168,76,0.28), rgba(201,168,76,0.15));
+      border-color: rgba(201,168,76,0.6);
+      box-shadow: 0 0 12px rgba(201,168,76,0.15);
+    }
+
+    .sidebar-logout-btn {
+      width: 100%; padding: 7px; border-radius: 7px;
+      background: rgba(183,28,28,0.15); border: 1px solid rgba(229,57,53,0.3);
+      color: #EF9A9A; font-size: 12px; cursor: pointer; transition: all 0.2s;
+    }
+    .sidebar-logout-btn:hover { background: rgba(183,28,28,0.3); }
+    .sidebar-login-prompt { padding: 14px 16px; border-top: 1px solid rgba(255,255,255,0.07); }
+    .sidebar-login-btn {
+      width: 100%; padding: 10px; border-radius: 8px;
+      background: linear-gradient(135deg, #1A237E, #283593);
+      border: 1px solid rgba(26,35,126,0.8);
+      color: #C9A84C; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .sidebar-login-btn:hover { background: linear-gradient(135deg, #283593, #3949AB); }
+
+    /* ── MAIN ── */
+    .main-content { margin-left: 260px; flex: 1; min-width: 0; }
+    .auth-bar {
+      display: flex; align-items: center; justify-content: flex-end;
+      padding: 10px 24px; gap: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      background: rgba(15,17,23,0.8); backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .auth-bar-login-btn {
+      padding: 7px 18px; border-radius: 7px;
+      background: linear-gradient(135deg, #1A237E, #283593);
+      border: 1px solid rgba(26,35,126,0.8);
+      color: #C9A84C; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .auth-bar-email { font-size: 13px; color: #546E7A; }
+    .credit-warning {
+      background: rgba(183,28,28,0.15); border: 1px solid rgba(229,57,53,0.3);
+      border-radius: 10px; padding: 12px 18px; margin: 16px 24px 0;
+      font-size: 13px; color: #FFCDD2; display: none;
+    }
+    .credit-warning .buy-link {
+      display: inline-block; margin-left: 10px;
+      color: #C9A84C; font-weight: 600; cursor: pointer;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
+
+    /* ── LOGIN MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px); z-index: 1000;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .modal-overlay.hidden { display: none; }
+    .login-modal {
+      background: #1A1D2E; border: 1px solid rgba(26,35,126,0.5);
+      border-radius: 16px; padding: 40px 36px; width: 100%; max-width: 420px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+    }
+    .login-modal-logo { text-align: center; margin-bottom: 24px; }
+    .login-modal-logo .icon { font-size: 36px; }
+    .login-modal-logo .brand { font-size: 24px; font-weight: 700; color: #C9A84C; font-family: Georgia, serif; }
+    .login-modal-logo .sub { font-size: 13px; color: #546E7A; margin-top: 4px; }
+    .login-step { display: none; }
+    .login-step.active { display: block; }
+    .login-label { font-size: 13px; color: #78909C; margin-bottom: 8px; display: block; }
+    .login-input {
+      width: 100%; padding: 12px 14px; border-radius: 9px; box-sizing: border-box;
+      background: rgba(0,0,0,0.3); border: 1px solid rgba(26,35,126,0.5);
+      color: #e8e0d0; font-size: 15px; outline: none; transition: border 0.2s;
+    }
+    .login-input:focus { border-color: rgba(26,35,126,0.9); }
+    .login-input.otp-input {
+      font-size: 28px; letter-spacing: 16px; text-align: center;
+      font-family: 'Courier New', monospace; color: #C9A84C;
+    }
+    .login-btn {
+      width: 100%; padding: 12px; border-radius: 9px; margin-top: 16px;
+      background: linear-gradient(135deg, #1A237E, #283593);
+      border: 1px solid rgba(26,35,126,0.8);
+      color: #C9A84C; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .login-btn:hover:not(:disabled) { background: linear-gradient(135deg, #283593, #3949AB); }
+    .login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .login-msg { margin-top: 12px; font-size: 13px; text-align: center; min-height: 20px; color: #EF9A9A; }
+    .login-msg.success { color: #A5D6A7; }
+    .login-resend { text-align: center; margin-top: 10px; font-size: 12px; color: #546E7A; }
+    .login-resend button { background: none; border: none; color: #1565C0; cursor: pointer; font-size: 12px; text-decoration: underline; }
+    .login-otp-email { text-align: center; margin-bottom: 20px; font-size: 13px; color: #78909C; }
+    .login-otp-email strong { color: #90CAF9; }
+
+    /* ══ CREDITS MODAL ══ */
+    .credits-modal {
+      background: #1A1D2E; border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 18px; padding: 36px 32px; width: 100%; max-width: 520px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7), 0 0 60px rgba(201,168,76,0.04);
+      position: relative;
+    }
+    .credits-modal-close {
+      position: absolute; top: 16px; right: 18px;
+      background: none; border: none; color: #546E7A;
+      font-size: 20px; cursor: pointer; line-height: 1; padding: 4px 8px;
+      border-radius: 6px; transition: all 0.15s;
+    }
+    .credits-modal-close:hover { background: rgba(255,255,255,0.07); color: #90A4AE; }
+    .credits-modal-header { text-align: center; margin-bottom: 28px; }
+    .credits-modal-header .icon { font-size: 32px; display: block; margin-bottom: 10px; }
+    .credits-modal-header h2 {
+      margin: 0 0 6px; font-size: 20px; font-weight: 700;
+      color: #C9A84C; font-family: Georgia, serif;
+    }
+    .credits-modal-header p { margin: 0; font-size: 13px; color: #546E7A; }
+
+    .credits-current-balance {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px; padding: 10px 16px; margin-bottom: 24px; font-size: 13px;
+    }
+    .credits-current-balance .label { color: #546E7A; }
+    .credits-current-balance .value { color: #90CAF9; font-weight: 600; }
+
+    /* Pack grid */
+    .credits-pack-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;
+    }
+    .credit-pack {
+      background: rgba(26,35,126,0.12); border: 1.5px solid rgba(26,35,126,0.35);
+      border-radius: 12px; padding: 16px 12px; text-align: center; cursor: pointer;
+      transition: all 0.2s; position: relative; overflow: hidden;
+    }
+    .credit-pack:hover {
+      background: rgba(26,35,126,0.25); border-color: rgba(26,35,126,0.7);
+      transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    .credit-pack.popular {
+      border-color: rgba(201,168,76,0.5); background: rgba(201,168,76,0.07);
+    }
+    .credit-pack.popular:hover { border-color: rgba(201,168,76,0.8); }
+    .pack-badge {
+      position: absolute; top: 0; right: 0;
+      background: linear-gradient(135deg, #C9A84C, #E8C96A);
+      color: #0F1117; font-size: 9px; font-weight: 800;
+      padding: 3px 9px; border-radius: 0 10px 0 8px;
+      letter-spacing: 0.5px; text-transform: uppercase;
+    }
+    .pack-credits { font-size: 26px; font-weight: 800; color: #e8e0d0; line-height: 1; margin-bottom: 4px; }
+    .pack-unit { font-size: 11px; color: #546E7A; margin-bottom: 10px; letter-spacing: 0.5px; text-transform: uppercase; }
+    .pack-price { font-size: 18px; font-weight: 700; color: #C9A84C; margin-bottom: 3px; }
+    .pack-per { font-size: 11px; color: #546E7A; }
+
+    .credits-buy-confirm-btn {
+      width: 100%; padding: 13px; border-radius: 10px;
+      background: linear-gradient(135deg, #C9A84C, #B8943F);
+      border: none; color: #0F1117;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s; letter-spacing: 0.3px;
+    }
+    .credits-buy-confirm-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #E8C96A, #C9A84C);
+      box-shadow: 0 4px 20px rgba(201,168,76,0.3);
+    }
+    .credits-buy-confirm-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .credits-modal-note {
+      text-align: center; font-size: 11px; color: rgba(144,164,174,0.35);
+      margin-top: 14px; line-height: 1.6;
+    }
+    .credits-modal-note a { color: rgba(21,101,192,0.7); text-decoration: none; }
+
+    /* ── MOBILE ── */
+    .sidebar-toggle {
+      display: none; position: fixed; top: 12px; left: 12px; z-index: 200;
+      background: rgba(26,35,126,0.8); border: 1px solid rgba(26,35,126,0.9);
+      border-radius: 8px; padding: 8px 10px; cursor: pointer; color: #C9A84C; font-size: 18px;
+    }
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-content { margin-left: 0; }
+      .sidebar-toggle { display: block; }
+      .credits-pack-grid { grid-template-columns: repeat(3,1fr); gap: 8px; }
+      .credits-modal { padding: 28px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <span>⚖️</span>
+    <strong>Tax Cookies</strong>
+  </div>
+  <button class="sidebar-new-btn" onclick="newChat()">✏️ &nbsp; New Search</button>
+  <div class="sidebar-section-label" id="historyLabel" style="display:none;">Recent</div>
+  <div class="sidebar-history" id="sidebarHistory"></div>
+  <div class="sidebar-user" id="sidebarUser" style="display:none;">
+    <div class="sidebar-user-email" id="sidebarEmail"></div>
+    <div class="sidebar-credits">
+      <span class="credits-badge" id="sidebarCreditBadge">⚡ 20 credits</span>
+      <span class="credits-reset">resets midnight IST</span>
+    </div>
+    <!-- NEW: Buy Credits button -->
+    <button class="sidebar-buy-btn" onclick="showCreditsModal()">⚡ Buy More Credits</button>
+    <button class="sidebar-logout-btn" onclick="logout()">Sign Out</button>
+  </div>
+  <div class="sidebar-login-prompt" id="sidebarLoginPrompt">
+    <button class="sidebar-login-btn" onclick="showLoginModal()">🔐 &nbsp; Sign In / Register</button>
+    <div style="font-size:11px;color:rgba(144,164,174,0.4);text-align:center;margin-top:8px;">Free · No password · OTP only</div>
+  </div>
+</aside>
+
+<button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">☰</button>
+
+<!-- ══ MAIN ══ -->
+<div class="main-content" id="mainContent">
+
+  <div class="auth-bar" id="authBar">
+    <span class="auth-bar-email" id="authBarEmail" style="display:none;"></span>
+    <button class="auth-bar-login-btn" id="authBarLoginBtn" onclick="showLoginModal()">🔐 Sign In</button>
+  </div>
+
+  <div class="credit-warning" id="creditWarning"></div>
+
+  <div class="page-wrap">
+
+    <header class="hero">
+      <div class="hero-line"></div>
+      <div class="hero-icon">⚖️</div>
+      <h1 class="brand-name">Tax Cookies</h1>
+      <p class="tagline">Where<span> Every</span> Tax Query <span>Finds</span> an Answer</p>
+      <p class="hero-sub">A Product by the founders of Tax Cookies</p>
+    </header>
+
+    <div class="stats-bar">
+      <div class="stat-item"><span class="stat-num">915</span><span class="stat-lbl">Pages Indexed<br>1961 Act</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat-item"><span class="stat-num">819</span><span class="stat-lbl">Pages Indexed<br>2025 Act</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat-item"><span class="stat-num">400<span style="font-size:18px">+</span></span><span class="stat-lbl">Sections<br>Mapped</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat-item"><span class="stat-num">4</span><span class="stat-lbl">Analysis<br>Dimensions</span></div>
+    </div>
+
+    <div class="search-card">
+      <label class="search-label">🔍 &nbsp; Search Section or Topic</label>
+      <div class="search-row">
+        <input type="text" id="queryInput"
+          placeholder="e.g.  Section 80C,  Section 192,  Capital Gains,  Depreciation..."
+          autocomplete="off" spellcheck="false" />
+        <button class="generate-btn btn-summary" id="analyseBtn" onclick="runSearch()">⚡ &nbsp;Analyse</button>
+      </div>
+      <div class="quick-tags">
+        <span>Quick&nbsp;Access</span>
+        <button class="tag" onclick="quickSearch('Section 80C')">80C &nbsp;Savings</button>
+        <button class="tag" onclick="quickSearch('TDS on salary Section 192')">192 &nbsp;TDS Salary</button>
+        <button class="tag" onclick="quickSearch('Capital Gain Section 45')">45 &nbsp;Capital Gains</button>
+        <button class="tag" onclick="quickSearch('Section 32 Depreciation')">32 &nbsp;Depreciation</button>
+        <button class="tag" onclick="quickSearch('Section 44AD presumptive')">44AD &nbsp;Presumptive</button>
+        <button class="tag" onclick="quickSearch('Section 80D health insurance')">80D &nbsp;Health</button>
+        <button class="tag" onclick="quickSearch('House Property Section 22')">22 &nbsp;House Property</button>
+        <button class="tag" onclick="quickSearch('New Tax Regime 115BAC')">115BAC &nbsp;New Regime</button>
+      </div>
+    </div>
+
+    <div class="loading-box" id="loading" style="display:none;">
+      <div class="loader-ring"></div>
+      <p style="margin-top:20px;">Fetching exact legal text<span class="loading-dots"></span></p>
+      <small>Reading both Acts · Generating analysis · Usually 30–60 seconds</small>
+    </div>
+
+    <div id="errorBox" style="display:none; margin:24px auto; max-width:800px;
+      background:rgba(183,28,28,0.15); border:1px solid rgba(229,57,53,0.4);
+      border-radius:12px; padding:20px 24px; color:#FFCDD2; font-size:14px; line-height:1.7;">
+      <strong style="display:block; margin-bottom:8px; color:#EF9A9A;">⚠ Error</strong>
+      <span id="errorMsg"></span>
+    </div>
+
+    <!-- ── RESULTS ── -->
+    <div id="resultsContainer" style="display:none;">
+
+      <!-- Toolbar -->
+      <div style="display:flex; align-items:center; justify-content:space-between; margin:0 0 16px; padding:0 4px;">
+        <span class="results-label" style="margin:0;">⚖ &nbsp;Analysis Results</span>
+        <button class="download-btn" onclick="downloadWord()"
+          style="margin:0; padding:9px 20px; font-size:13px; white-space:nowrap;">
+          📥 &nbsp;Download Word Report
+        </button>
+      </div>
+
+      <!-- Key Summary card -->
+      <div class="result-card card-red" id="card3" style="width:100%; box-sizing:border-box;">
+        <div class="result-header">
+          <span style="font-size:20px">⚡</span>
+          <h3 id="card3Title" style="margin:0;">Key Summary</h3>
+        </div>
+        <div class="result-body"><div id="section3"></div></div>
+
+        <!-- Feedback section -->
+        <div id="feedbackBar" style="display:none; margin-top:20px;
+             border-top:1px solid rgba(255,255,255,0.08); padding-top:18px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+            <span id="feedbackQuestion" style="font-size:14px; color:#90A4AE; font-weight:500;">
+              🎯 &nbsp;Was this analysis accurate and useful?
+            </span>
+            <div style="display:flex; gap:10px;">
+              <button class="fb-btn fb-up" onclick="submitFeedback('up')" id="fbUp"
+                style="padding:8px 20px; font-size:13px;">👍 &nbsp;Yes, helpful</button>
+              <button class="fb-btn fb-down" onclick="submitFeedback('down')" id="fbDown"
+                style="padding:8px 20px; font-size:13px;">👎 &nbsp;Needs improvement</button>
+            </div>
+          </div>
+          <div id="feedbackCommentBox" style="display:none; margin-top:14px;">
+            <textarea id="feedbackComment"
+              placeholder="What was wrong or missing? Your feedback helps us improve this section automatically..."
+              style="width:100%; min-height:80px; background:rgba(0,0,0,0.3);
+                     border:1px solid rgba(201,168,76,0.25); border-radius:8px;
+                     color:#f5f0e8; padding:12px; font-size:13px; line-height:1.6;
+                     resize:vertical; box-sizing:border-box; outline:none;"></textarea>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:12px; color:#546E7A;">
+                💡 Our AI reviews your feedback automatically. &nbsp;Direct contact:
+                <a href="mailto:support@taxcookies.in?subject=Feedback on TEJAS Analysis"
+                   style="color:#1565C0; text-decoration:none;">support@taxcookies.in</a>
+              </span>
+              <button class="fb-submit-btn" onclick="submitFeedbackWithComment()"
+                style="padding:8px 20px; font-size:13px; white-space:nowrap;">Submit Feedback</button>
+            </div>
+          </div>
+          <div id="feedbackThanks" style="display:none; margin-top:12px; font-size:13px;
+               padding:10px 14px; border-radius:8px;
+               background:rgba(46,125,50,0.15); border:1px solid rgba(76,175,80,0.25);
+               color:#A5D6A7;"></div>
+          <div id="feedbackDetailLink" style="display:none; margin-top:10px;
+               font-size:12px; color:#546E7A; text-align:right;">
+            For further details: &nbsp;
+            <a href="mailto:support@taxcookies.in?subject=Feedback on TEJAS Analysis"
+               style="color:#1565C0; text-decoration:none;">support@taxcookies.in</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Box -->
+      <div class="chat-container" id="chatContainer" style="width:100%; box-sizing:border-box; margin-top:16px;">
+        <div class="chat-header">
+          <span class="chat-icon">💬</span>
+          <div>
+            <div class="chat-title">Ask a Follow-up Question</div>
+            <div class="chat-sub">Chat about this section · Ask for examples · Clarify any point</div>
+          </div>
+        </div>
+        <div class="chat-thread" id="chatThread">
+          <div class="chat-bubble chat-bubble-ai" id="chatWelcome">
+            <div class="chat-avatar">⚖️</div>
+            <div class="chat-text">I've analysed this section for you. Feel free to ask anything — whether it's a specific scenario, a calculation, a comparison, or something you'd like explained differently.</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <textarea id="chatInput" class="chat-input"
+            placeholder="e.g. What if I miss the deadline? · How does this affect my business?"
+            rows="2" onkeydown="handleChatKey(event)"></textarea>
+          <button class="chat-send-btn" id="chatSendBtn" onclick="sendChat()">
+            <span id="chatSendIcon">➤</span>
+          </button>
+        </div>
+        <div class="chat-hint">Press <kbd>Enter</kbd> to send &nbsp;·&nbsp; <kbd>Shift+Enter</kbd> for new line</div>
+      </div>
+
+    </div><!-- end resultsContainer -->
+
+    <footer class="footer">
+      <strong>Tax Cookies</strong> &nbsp;·&nbsp; Where Every Tax Query Finds an Answer &nbsp;·&nbsp; Based on Actual Act Text
+    </footer>
+
+  </div><!-- end page-wrap -->
+</div><!-- end main-content -->
+
+
+<!-- ══ LOGIN MODAL ══ -->
+<div class="modal-overlay hidden" id="loginModal" onclick="handleModalOverlayClick(event)">
+  <div class="login-modal" onclick="event.stopPropagation()">
+    <div class="login-modal-logo">
+      <div class="icon">⚖️</div>
+      <div class="brand">Tax Cookies</div>
+      <div class="sub">Sign in with your email — no password needed</div>
+    </div>
+    <div class="login-step active" id="loginStep1">
+      <label class="login-label">Your email address</label>
+      <input type="email" class="login-input" id="loginEmail"
+        placeholder="you@example.com" autocomplete="email"
+        onkeydown="if(event.key==='Enter') sendOtp()" />
+      <button class="login-btn" id="sendOtpBtn" onclick="sendOtp()">Send OTP →</button>
+      <div class="login-msg" id="loginMsg1"></div>
+    </div>
+    <div class="login-step" id="loginStep2">
+      <div class="login-otp-email">OTP sent to <strong id="otpSentTo"></strong></div>
+      <label class="login-label">Enter 6-digit OTP</label>
+      <input type="text" class="login-input otp-input" id="loginOtp"
+        placeholder="······" maxlength="6" inputmode="numeric"
+        onkeydown="if(event.key==='Enter') verifyOtp()" />
+      <button class="login-btn" id="verifyOtpBtn" onclick="verifyOtp()">Verify &amp; Sign In →</button>
+      <div class="login-msg" id="loginMsg2"></div>
+      <div class="login-resend">
+        Didn't receive it? &nbsp;
+        <button onclick="goBackToEmail()">Change email</button> &nbsp;or&nbsp;
+        <button onclick="sendOtp()">Resend OTP</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══ CREDITS MODAL ══ -->
+<div class="modal-overlay hidden" id="creditsModal" onclick="handleCreditsModalOverlay(event)">
+  <div class="credits-modal" onclick="event.stopPropagation()">
+    <button class="credits-modal-close" onclick="hideCreditsModal()">✕</button>
+
+    <div class="credits-modal-header">
+      <span class="icon">⚡</span>
+      <h2>Buy More Credits</h2>
+      <p>Three credit = one full section analysis. Chat follow-ups are free.</p>
+    </div>
+
+    <!-- Current balance -->
+    <div class="credits-current-balance">
+      <span class="label">Your current balance</span>
+      <span class="value" id="creditsModalBalance">— credits</span>
+    </div>
+
+    <!-- Pack grid -->
+    <div class="credits-pack-grid">
+
+      <div class="credit-pack" id="pack-starter" onclick="selectPack('starter')">
+        <div class="pack-credits">50</div>
+        <div class="pack-unit">credits</div>
+        <div class="pack-price">₹99</div>
+        <div class="pack-per">₹1.98 / credit</div>
+      </div>
+
+      <div class="credit-pack popular" id="pack-pro" onclick="selectPack('pro')">
+        <div class="pack-badge">Best Value</div>
+        <div class="pack-credits">150</div>
+        <div class="pack-unit">credits</div>
+        <div class="pack-price">₹249</div>
+        <div class="pack-per">₹1.66 / credit</div>
+      </div>
+
+      <div class="credit-pack" id="pack-power" onclick="selectPack('power')">
+        <div class="pack-credits">350</div>
+        <div class="pack-unit">credits</div>
+        <div class="pack-price">₹499</div>
+        <div class="pack-per">₹1.43 / credit</div>
+      </div>
+
+    </div>
+
+    <!-- CTA button -->
+    <button class="credits-buy-confirm-btn" id="creditsConfirmBtn" disabled onclick="initiatePurchase()">
+      Select a pack above
+    </button>
+
+    <p class="credits-modal-note">
+      🔒 Secure payment · Credits never expire · Purchased credits stack with daily free credits<br>
+      Questions? <a href="mailto:support@taxcookies.in">support@taxcookies.in</a>
+    </p>
+  </div>
+</div>
+
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════════
+let _authToken       = localStorage.getItem('tejas_token') || null;
+let _authUser        = JSON.parse(localStorage.getItem('tejas_user') || 'null');
+let _credits         = null;
+let _chatSessionId   = null;
+let _currentSection2025 = '';
+let _chatHistory     = [];
+let _chatContext     = '';
+let _selectedPack    = null;
+
+// Credit pack definitions — update prices here when ready
+const PACKS = {
+  starter: { credits: 50,  price: 99,  label: '50 credits for ₹99'  },
+  pro:     { credits: 150, price: 249, label: '150 credits for ₹249' },
+  power:   { credits: 350, price: 499, label: '350 credits for ₹499' },
+};
+
+function authHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    ..._authToken ? { 'Authorization': 'Bearer ' + _authToken } : {}
+  };
+}
+function isLoggedIn() { return !!_authToken; }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AUTH UI
+// ═══════════════════════════════════════════════════════════════════════════
+function updateAuthUI() {
+  const loggedIn = isLoggedIn();
+  document.getElementById('sidebarUser').style.display        = loggedIn ? 'block' : 'none';
+  document.getElementById('sidebarLoginPrompt').style.display = loggedIn ? 'none'  : 'block';
+  document.getElementById('historyLabel').style.display       = loggedIn ? 'block' : 'none';
+  document.getElementById('authBarLoginBtn').style.display    = loggedIn ? 'none'  : 'block';
+  document.getElementById('authBarEmail').style.display       = loggedIn ? 'block' : 'none';
+  if (loggedIn && _authUser) {
+    document.getElementById('sidebarEmail').textContent = _authUser.email;
+    document.getElementById('authBarEmail').textContent = _authUser.email;
+  }
+}
+
+function updateCreditUI(credits) {
+  if (!credits) return;
+  _credits = credits;
+  const rem = credits.remaining, lim = credits.limit;
+  const badge = document.getElementById('sidebarCreditBadge');
+  badge.textContent = `⚡ ${rem} / ${lim} credits`;
+  badge.className = 'credits-badge' + (rem === 0 ? ' empty' : rem <= 5 ? ' warn' : '');
+  const warn = document.getElementById('creditWarning');
+  if (rem === 0) {
+    warn.style.display = 'block';
+    warn.innerHTML = '⛔ You\'ve used all your credits for today. Credits reset at <strong>midnight IST</strong>.'
+      + ' <span class="buy-link" onclick="showCreditsModal()">Buy more credits →</span>';
+  } else if (rem <= 5) {
+    warn.style.display = 'block';
+    warn.innerHTML = `⚠️ Only <strong>${rem} credits</strong> remaining today. Resets at midnight IST.`
+      + ' <span class="buy-link" onclick="showCreditsModal()">Buy more →</span>';
+  } else {
+    warn.style.display = 'none';
+  }
+}
+
+async function refreshCredits() {
+  if (!isLoggedIn()) return;
+  try {
+    const res = await fetch('/credits', { headers: authHeaders() });
+    if (res.ok) updateCreditUI(await res.json());
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CREDITS MODAL
+// ═══════════════════════════════════════════════════════════════════════════
+function showCreditsModal() {
+  if (!isLoggedIn()) { showLoginModal(); return; }
+  // Reset state
+  _selectedPack = null;
+  document.querySelectorAll('.credit-pack').forEach(el => {
+    el.style.outline = ''; el.style.boxShadow = '';
+  });
+  const btn = document.getElementById('creditsConfirmBtn');
+  btn.disabled = true; btn.textContent = 'Select a pack above';
+  // Show live balance
+  const rem = _credits ? _credits.remaining : '—';
+  const lim = _credits ? _credits.limit : '';
+  document.getElementById('creditsModalBalance').textContent = lim ? `${rem} / ${lim}` : `${rem}`;
+  document.getElementById('creditsModal').classList.remove('hidden');
+}
+
+function hideCreditsModal() {
+  document.getElementById('creditsModal').classList.add('hidden');
+}
+
+function handleCreditsModalOverlay(e) {
+  if (e.target === document.getElementById('creditsModal')) hideCreditsModal();
+}
+
+function selectPack(packId) {
+  _selectedPack = packId;
+  // Clear all highlights
+  document.querySelectorAll('.credit-pack').forEach(el => {
+    el.style.outline = ''; el.style.boxShadow = '';
+  });
+  // Highlight selected
+  const selected = document.getElementById('pack-' + packId);
+  selected.style.outline = '2px solid rgba(201,168,76,0.8)';
+  selected.style.boxShadow = '0 0 20px rgba(201,168,76,0.15)';
+  // Update CTA button
+  const pack = PACKS[packId];
+  const btn = document.getElementById('creditsConfirmBtn');
+  btn.disabled = false;
+  btn.textContent = `Buy ${pack.label} →`;
+}
+
+function initiatePurchase() {
+  if (!_selectedPack) return;
+  const pack = PACKS[_selectedPack];
+  // ════════════════════════════════════════════════════════
+  // PAYMENT GATEWAY HOOK
+  // Replace this block with Razorpay / Stripe / any gateway.
+  //
+  // Suggested flow (Razorpay example):
+  //   1. POST /payments/create-order { pack_id: _selectedPack }
+  //      → server returns { order_id, amount, currency, key_id }
+  //   2. Open Razorpay checkout:
+  //      const rzp = new Razorpay({ key: key_id, order_id, amount, ... })
+  //      rzp.open()
+  //   3. On payment success callback:
+  //      POST /payments/verify { order_id, payment_id, signature }
+  //   4. Server verifies, credits user, returns updated credits object
+  //   5. Call: updateCreditUI(newCredits); hideCreditsModal();
+  // ════════════════════════════════════════════════════════
+  alert(
+    `Payment gateway not yet configured.\n\n` +
+    `Selected pack: ${pack.label}\n\n` +
+    `Wire up your gateway inside initiatePurchase() in dashboard.html.\n` +
+    `See the inline comment for the recommended Razorpay flow.`
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LOGIN MODAL
+// ═══════════════════════════════════════════════════════════════════════════
+function showLoginModal() {
+  document.getElementById('loginModal').classList.remove('hidden');
+  document.getElementById('loginStep1').classList.add('active');
+  document.getElementById('loginStep2').classList.remove('active');
+  document.getElementById('loginEmail').value = '';
+  document.getElementById('loginOtp').value   = '';
+  document.getElementById('loginMsg1').textContent = '';
+  document.getElementById('loginMsg2').textContent = '';
+  setTimeout(() => document.getElementById('loginEmail').focus(), 100);
+}
+function hideLoginModal() { document.getElementById('loginModal').classList.add('hidden'); }
+function handleModalOverlayClick(e) { if (e.target === document.getElementById('loginModal')) hideLoginModal(); }
+function goBackToEmail() {
+  document.getElementById('loginStep2').classList.remove('active');
+  document.getElementById('loginStep1').classList.add('active');
+  document.getElementById('loginMsg1').textContent = '';
+}
+function setLoginMsg(step, msg, isSuccess) {
+  const el = document.getElementById('loginMsg' + step);
+  el.textContent = msg;
+  el.className = 'login-msg' + (isSuccess ? ' success' : '');
+}
+
+async function sendOtp() {
+  const email = document.getElementById('loginEmail').value.trim();
+  if (!email || !email.includes('@')) { setLoginMsg(1, 'Please enter a valid email address.', false); return; }
+  const btn = document.getElementById('sendOtpBtn');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const res = await fetch('/auth/send-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      document.getElementById('otpSentTo').textContent = email;
+      document.getElementById('loginStep1').classList.remove('active');
+      document.getElementById('loginStep2').classList.add('active');
+      setTimeout(() => document.getElementById('loginOtp').focus(), 100);
+    } else {
+      setLoginMsg(1, data.detail || 'Failed to send OTP.', false);
+    }
+  } catch(e) { setLoginMsg(1, 'Network error. Is the server running?', false); }
+  btn.disabled = false; btn.textContent = 'Send OTP →';
+}
+
+async function verifyOtp() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const otp   = document.getElementById('loginOtp').value.trim();
+  if (otp.length !== 6) { setLoginMsg(2, 'OTP must be 6 digits.', false); return; }
+  const btn = document.getElementById('verifyOtpBtn');
+  btn.disabled = true; btn.textContent = 'Verifying…';
+  try {
+    const res = await fetch('/auth/verify-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      _authToken = data.token; _authUser = data.user;
+      localStorage.setItem('tejas_token', _authToken);
+      localStorage.setItem('tejas_user',  JSON.stringify(_authUser));
+      setLoginMsg(2, '✅ Signed in!', true);
+      setTimeout(() => { hideLoginModal(); updateAuthUI(); refreshCredits(); loadChatHistory(); }, 600);
+    } else {
+      setLoginMsg(2, data.detail || 'Invalid OTP.', false);
+    }
+  } catch(e) { setLoginMsg(2, 'Network error.', false); }
+  btn.disabled = false; btn.textContent = 'Verify & Sign In →';
+}
+
+async function logout() {
+  if (_authToken) {
+    try { await fetch('/auth/logout', { method:'POST', headers: authHeaders() }); } catch(e) {}
+  }
+  _authToken = null; _authUser = null; _credits = null;
+  localStorage.removeItem('tejas_token'); localStorage.removeItem('tejas_user');
+  updateAuthUI();
+  document.getElementById('sidebarHistory').innerHTML = '';
+  document.getElementById('historyLabel').style.display = 'none';
+  document.getElementById('creditWarning').style.display = 'none';
+}
+
+function requireLogin() {
+  if (!isLoggedIn()) { showLoginModal(); return false; }
+  if (_credits && _credits.remaining === 0) {
+    showError('You\'ve used all credits for today. They reset at midnight IST.');
+    return false;
+  }
+  return true;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CHAT HISTORY SIDEBAR
+// ═══════════════════════════════════════════════════════════════════════════
+async function loadChatHistory() {
+  if (!isLoggedIn()) return;
+  try {
+    const res = await fetch('/chat/history', { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    renderSidebarHistory(data.sessions || []);
+  } catch(e) {}
+}
+
+function renderSidebarHistory(sessions) {
+  const container = document.getElementById('sidebarHistory');
+  document.getElementById('historyLabel').style.display = 'block';
+  if (!sessions.length) {
+    container.innerHTML = '<div style="font-size:12px;color:rgba(144,164,174,0.3);padding:12px 16px;">No history yet.</div>';
+    return;
+  }
+  const groups = {};
+  sessions.forEach(s => {
+    const d = s.updated_at ? s.updated_at.split(' ')[0] : 'Unknown';
+    if (!groups[d]) groups[d] = [];
+    groups[d].push(s);
+  });
+  const today     = new Date().toISOString().split('T')[0];
+  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  let html = '';
+  Object.keys(groups).sort((a,b) => b.localeCompare(a)).forEach(date => {
+    const lbl = date === today ? 'Today' : date === yesterday ? 'Yesterday' : date;
+    html += `<div class="history-date-group">${lbl}</div>`;
+    groups[date].forEach(s => {
+      const activeClass = s.session_id === _chatSessionId ? ' active' : '';
+      html += `<div class="history-item${activeClass}" onclick="loadSession('${s.session_id}')">
+        <span class="history-item-title" title="${s.title}">${s.title}</span>
+        <button class="history-item-del" onclick="deleteSession(event,'${s.session_id}')" title="Delete">✕</button>
+      </div>`;
+    });
+  });
+  container.innerHTML = html;
+}
+
+async function loadSession(sessionId) {
+  if (!isLoggedIn()) return;
+  try {
+    const res = await fetch(`/chat/history/${sessionId}`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    _chatSessionId      = sessionId;
+    _currentSection2025 = data.section_2025 || '';
+    _chatHistory        = data.messages || [];
+    _chatContext        = data.summary   || '';
+
+    document.getElementById('section3').innerHTML = data.summary
+      ? formatSection(data.summary, false)
+      : '<div style="color:#546E7A;font-size:13px;padding:12px;font-style:italic;">Run a new search to refresh the analysis.</div>';
+
+    const thread = document.getElementById('chatThread');
+    thread.innerHTML = '';
+    if (_chatHistory.length) {
+      _chatHistory.forEach(m => {
+        appendBubble(m.role, m.role === 'user'
+          ? m.content.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+          : formatSection(m.content, false));
+      });
+    } else {
+      thread.innerHTML = `<div class="chat-bubble chat-bubble-ai">
+        <div class="chat-avatar">⚖️</div>
+        <div class="chat-text">Session restored. Continue your question below.</div>
+      </div>`;
+    }
+
+    document.getElementById('resultsContainer').style.display = 'block';
+    document.getElementById('feedbackBar').style.display = 'block';
+    resetFeedbackUI();
+
+    document.querySelectorAll('.history-item').forEach(el => {
+      el.classList.toggle('active', el.getAttribute('onclick') && el.getAttribute('onclick').includes(sessionId));
+    });
+
+    document.getElementById('chatContainer').scrollIntoView({ behavior: 'smooth' });
+  } catch(e) { console.error('[TEJAS] loadSession error:', e); }
+}
+
+async function deleteSession(e, sessionId) {
+  e.stopPropagation();
+  if (!confirm('Delete this chat?')) return;
+  try {
+    await fetch(`/chat/history/${sessionId}`, { method:'DELETE', headers: authHeaders() });
+    if (_chatSessionId === sessionId) _chatSessionId = null;
+    loadChatHistory();
+  } catch(e) {}
+}
+
+function newChat() {
+  _chatSessionId = null; _chatHistory = []; _chatContext = ''; _currentSection2025 = '';
+  document.getElementById('queryInput').value = '';
+  document.getElementById('resultsContainer').style.display = 'none';
+  hideError();
+  document.querySelectorAll('.history-item').forEach(el => el.classList.remove('active'));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════════════════════════════════
+function quickSearch(text) { document.getElementById('queryInput').value = text; runSearch(); }
+function showError(msg) {
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorBox').style.display = 'block';
+}
+function hideError() { document.getElementById('errorBox').style.display = 'none'; }
+
+async function runSearch() {
+  if (!requireLogin()) return;
+  const query = document.getElementById('queryInput').value.trim();
+  if (!query) { showError('Please enter a section name or topic.'); return; }
+
+  const btn = document.getElementById('analyseBtn');
+  hideError();
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('resultsContainer').style.display = 'none';
+  btn.disabled = true; btn.textContent = '⏳  Analysing...';
+  document.getElementById('loading').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  try {
+    const response = await fetch('/compare', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ query, mode: 'key_summary' })
+    });
+    const data = await response.json();
+    document.getElementById('loading').style.display = 'none';
+    btn.disabled = false; btn.innerHTML = '⚡ &nbsp;Analyse';
+
+    if (response.status === 401) { showLoginModal(); return; }
+    if (response.status === 402) { showError(data.detail); return; }
+    if (!response.ok) { showError('Server error ' + response.status + ': ' + (data.detail || '')); return; }
+
+    _currentSection2025 = data.section_number_2025 || '';
+    _chatSessionId      = data.session_id || null;
+    const summaryText   = data.sec3 || '';
+    document.getElementById('section3').innerHTML = formatSection(summaryText, false);
+    resetChat();
+    _chatContext = summaryText;
+    document.getElementById('resultsContainer').style.display = 'block';
+    document.getElementById('feedbackBar').style.display = 'block';
+    resetFeedbackUI();
+    if (data.credits) updateCreditUI(data.credits);
+    loadChatHistory();
+    setTimeout(() => document.getElementById('resultsContainer').scrollIntoView({ behavior:'smooth' }), 100);
+  } catch (err) {
+    document.getElementById('loading').style.display = 'none';
+    btn.disabled = false; btn.innerHTML = '⚡ &nbsp;Analyse';
+    showError('Could not reach server. (' + err.message + ')');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DOWNLOAD
+// ═══════════════════════════════════════════════════════════════════════════
+function downloadWord() {
+  if (!requireLogin()) return;
+  window.location.href = '/download-word?token=' + encodeURIComponent(_authToken || '');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════════════════════════════════════════
+function resetChat() {
+  _chatHistory = [];
+  const thread = document.getElementById('chatThread');
+  if (thread) thread.innerHTML = `<div class="chat-bubble chat-bubble-ai">
+    <div class="chat-avatar">⚖️</div>
+    <div class="chat-text">I've analysed this section for you. Feel free to ask anything — whether it's a specific scenario, a calculation, a comparison, or something you'd like explained differently.</div>
+  </div>`;
+  const inp = document.getElementById('chatInput');
+  if (inp) inp.value = '';
+}
+
+function handleChatKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } }
+
+function appendBubble(role, html) {
+  const thread = document.getElementById('chatThread');
+  const div = document.createElement('div');
+  div.className = `chat-bubble chat-bubble-${role === 'user' ? 'user' : 'ai'}`;
+  div.innerHTML = role === 'assistant'
+    ? `<div class="chat-avatar">⚖️</div><div class="chat-text">${html}</div>`
+    : `<div class="chat-text">${html}</div>`;
+  thread.appendChild(div);
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function appendTypingIndicator() {
+  const thread = document.getElementById('chatThread');
+  const div = document.createElement('div');
+  div.className = 'chat-bubble chat-bubble-ai'; div.id = 'chatTyping';
+  div.innerHTML = `<div class="chat-avatar">⚖️</div><div class="chat-text"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>`;
+  thread.appendChild(div); thread.scrollTop = thread.scrollHeight;
+}
+function removeTypingIndicator() { const el = document.getElementById('chatTyping'); if (el) el.remove(); }
+
+async function sendChat() {
+  if (!requireLogin()) return;
+  const input = document.getElementById('chatInput');
+  const message = input.value.trim();
+  if (!message) return;
+  const sendBtn = document.getElementById('chatSendBtn');
+  input.value = ''; input.style.height = 'auto';
+  sendBtn.disabled = true;
+  document.getElementById('chatSendIcon').textContent = '⏳';
+  appendBubble('user', message.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+  appendTypingIndicator();
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({
+        message, history: _chatHistory, context: _chatContext,
+        current_section_2025: _currentSection2025, session_id: _chatSessionId,
+      })
+    });
+    const data = await res.json();
+    removeTypingIndicator();
+    if (res.status === 401) { appendBubble('assistant', '🔐 Session expired. Please sign in again.'); showLoginModal(); }
+    else if (res.status === 402) { appendBubble('assistant', '⚡ ' + data.detail); }
+    else if (!res.ok) { appendBubble('assistant', '⚠️ ' + (data.detail || 'Something went wrong.')); }
+    else {
+      const reply = data.reply || '';
+      _chatHistory.push({ role:'user', content:message });
+      _chatHistory.push({ role:'assistant', content:reply });
+      _chatSessionId = data.session_id || _chatSessionId;
+      if (data.credits_remaining !== undefined) updateCreditUI({ ..._credits, remaining: data.credits_remaining });
+      appendBubble('assistant', formatSection(reply, false));
+      loadChatHistory();
+    }
+  } catch (err) {
+    removeTypingIndicator();
+    appendBubble('assistant', '⚠️ Could not reach server. (' + err.message + ')');
+  }
+  sendBtn.disabled = false;
+  document.getElementById('chatSendIcon').textContent = '➤';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FEEDBACK
+// ═══════════════════════════════════════════════════════════════════════════
+function resetFeedbackUI() {
+  ['feedbackThanks','feedbackCommentBox','feedbackDetailLink'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display = 'none';
+  });
+  const up = document.getElementById('fbUp'), dn = document.getElementById('fbDown');
+  if (up) { up.style.display = ''; up.classList.remove('fb-selected'); }
+  if (dn) { dn.style.display = ''; dn.classList.remove('fb-selected'); }
+  const q = document.getElementById('feedbackQuestion'); if (q) q.style.display = '';
+  const fc = document.getElementById('feedbackComment'); if (fc) fc.value = '';
+}
+
+async function submitFeedback(rating) {
+  if (rating === 'down') {
+    document.getElementById('fbDown').classList.add('fb-selected');
+    document.getElementById('fbUp').classList.remove('fb-selected');
+    document.getElementById('feedbackCommentBox').style.display = 'block';
+    return;
+  }
+  document.getElementById('fbUp').classList.add('fb-selected');
+  document.getElementById('fbDown').classList.remove('fb-selected');
+  await _sendFeedback('up', '');
+}
+
+async function submitFeedbackWithComment() {
+  await _sendFeedback('down', document.getElementById('feedbackComment').value.trim());
+}
+
+async function _sendFeedback(rating, comment) {
+  try {
+    const resp = await fetch('/feedback', {
+      method:'POST', headers: authHeaders(),
+      body: JSON.stringify({ rating, comment })
+    });
+    const data = await resp.json();
+    if (data.status === 'cooldown') {
+      document.getElementById('feedbackThanks').textContent = '⏳ Feedback already recorded recently.';
+      document.getElementById('feedbackThanks').style.display = 'block';
+      document.getElementById('feedbackCommentBox').style.display = 'none';
+      return;
+    }
+    let msg = rating === 'up'
+      ? '✅  Thank you! Glad it was helpful.'
+      : '✅  Feedback recorded. Our AI will review this section automatically.';
+    if (rating === 'down' && data.verification === 'PENDING') msg += ' Verification queued.';
+    document.getElementById('feedbackThanks').textContent = msg;
+  } catch(e) {
+    document.getElementById('feedbackThanks').textContent = '✅  Feedback recorded.';
+  }
+  document.getElementById('feedbackThanks').style.display = 'block';
+  document.getElementById('feedbackCommentBox').style.display = 'none';
+  document.getElementById('fbUp').style.display = 'none';
+  document.getElementById('fbDown').style.display = 'none';
+  document.getElementById('feedbackQuestion').style.display = 'none';
+  if (rating === 'down') document.getElementById('feedbackDetailLink').style.display = 'block';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FORMAT / RENDER
+// ═══════════════════════════════════════════════════════════════════════════
+function formatSection(text, isTable) {
+  if (!text) return '<p style="color:rgba(154,148,136,0.5);padding:10px;font-style:italic;">No content available.</p>';
+  if (text.includes('|')) {
+    const lines = text.split('\n');
+    let html = '', inTable = false, firstRow = false, nonTable = [];
+    lines.forEach(line => {
+      const t = line.trim();
+      if (t.startsWith('|')) {
+        if (/^\|[\s\-|]+\|$/.test(t)) return;
+        if (!inTable) {
+          if (nonTable.length) { html += renderProse(nonTable.join('\n')); nonTable = []; }
+          html += '<div class="table-wrap"><table class="comparison-table">'; inTable = true; firstRow = true;
+        }
+        const cells = t.split('|').filter((_,i,a) => i>0 && i<a.length-1).map(c => c.trim());
+        if (firstRow) { html += '<thead><tr>'+cells.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'; firstRow=false; }
+        else { html += '<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>'; }
+      } else {
+        if (inTable) { html += '</tbody></table></div>'; inTable=false; }
+        nonTable.push(line);
+      }
+    });
+    if (inTable) html += '</tbody></table></div>';
+    if (nonTable.length) html += renderProse(nonTable.join('\n'));
+    return html;
+  }
+  return renderProse(text);
+}
+
+function renderProse(text) {
+  if (!text.trim()) return '';
+  const lines = text.split('\n');
+  let html='', listBuffer=[], tableBuffer=[], inTable=false;
+  function flushList() { if (!listBuffer.length) return; html += '<ul class="result-list">'+listBuffer.join('')+'</ul>'; listBuffer=[]; }
+  function flushTable() {
+    if (!tableBuffer.length) return;
+    const rows=tableBuffer;
+    let tHtml='<div class="table-wrap"><table class="comparison-table"><thead><tr>';
+    const hCells=rows[0].split('|').filter((_,i,a)=>i>0&&i<a.length-1).map(c=>c.trim());
+    tHtml+=hCells.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>';
+    for(let i=1;i<rows.length;i++){
+      if(/^\|[\s\-|]+\|$/.test(rows[i].trim())) continue;
+      const cells=rows[i].split('|').filter((_,ii,a)=>ii>0&&ii<a.length-1).map(c=>c.trim());
+      tHtml+='<tr>'+cells.map(c=>`<td>${c}</td>`).join('')+'</tr>';
+    }
+    html+=tHtml+'</tbody></table></div>'; tableBuffer=[]; inTable=false;
+  }
+  lines.forEach(line => {
+    const t=line.trim();
+    if(t.startsWith('|')){ flushList(); tableBuffer.push(t); inTable=true; return; }
+    else if(inTable) flushTable();
+    if(!t){ flushList(); html+='<div style="height:6px"></div>'; return; }
+    const headingOnly=t.match(/^\*\*([^*]+)\*\*\s*$/);
+    if(headingOnly){ flushList(); html+=`<p class="prose-heading">${headingOnly[1]}</p>`; return; }
+    const kvMatch=t.match(/^\*\*([^*]+)\*\*[:\s—–-]+(.+)/);
+    if(kvMatch){
+      flushList();
+      const sigMatch=kvMatch[2].match(/^(.+?)\s*\|\s*Significance:\s*(.+)$/i);
+      if(sigMatch) html+=`<div class="change-row"><span class="change-label">${kvMatch[1]}</span><span class="change-text">${sigMatch[1].replace(/\*\*/g,'')}</span><span class="change-sig">💡 ${sigMatch[2]}</span></div>`;
+      else html+=`<p class="kv-row"><strong class="kv-key">${kvMatch[1]}</strong><span class="kv-val">${kvMatch[2].replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span></p>`;
+      return;
+    }
+    if(/^#{1,3}\s/.test(t)){ flushList(); html+=`<h4 class="sub-heading">${t.replace(/^#{1,3}\s/,'')}</h4>`; return; }
+    if(/^[*\-]\s/.test(t)){ listBuffer.push(`<li>${t.replace(/^[*\-]\s/,'').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</li>`); return; }
+    flushList();
+    html+=`<p class="prose-para">${t.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</p>`;
+  });
+  flushList(); flushTable();
+  return '<div class="formatted-text">'+html+'</div>';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('queryInput').addEventListener('keydown', e => { if(e.key==='Enter') runSearch(); });
+  updateAuthUI();
+  if (isLoggedIn()) { refreshCredits(); loadChatHistory(); }
+});
+</script>
+</body>
+</html>

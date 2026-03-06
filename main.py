@@ -18,6 +18,8 @@ from database import (
     COST_KEY_SUMMARY, COST_CHAT_MESSAGE, COST_WORD_EXPORT
 )
 
+from admin_routes import admin_router
+
 try:
     from llm_engine import reload_hints
 except ImportError:
@@ -45,11 +47,12 @@ app.add_middleware(
 templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# ── Register auth + chat history routers ─────────────────────────────────────
+# ── Register auth + chat history + admin routers ─────────────────────────────
 app.include_router(auth_router)
 app.include_router(chat_router)
+app.include_router(admin_router)
 
-_last_context: dict = {}
+_last_context: dict = {}   # keyed by user_id → their last compare context
 LAST_GENERATED_FILE = None
 
 
@@ -115,12 +118,10 @@ def compare_sections(
     LAST_GENERATED_FILE = filename
 
     # ── Store context for feedback + chat ─────────────────────────────────
-    _last_context = {
+    _last_context[user["user_id"]] = {
         "query"       : request.query,
         "section_1961": section_map.get("section_number_1961", ""),
         "section_2025": section_map.get("section_number_2025", ""),
-        "ai_output"   : raw,
-        "user_id"     : user["user_id"],
     }
 
     # ── Save search to chat history so it appears in sidebar ─────────────
@@ -248,17 +249,17 @@ def submit_feedback(
     req:  FeedbackRequest,
     user: dict = Depends(get_current_user),
 ):
-    if not _last_context.get("query"):
-        raise HTTPException(status_code=400, detail="No comparison generated yet.")
+    ctx = _last_context.get(user["user_id"], {})
+    if not ctx.get("query"):
+        raise HTTPException(status_code=400, detail="No comparison generated yet. Run a search first.")
     if req.rating not in ("up", "down"):
         raise HTTPException(status_code=400, detail="rating must be 'up' or 'down'.")
     return record_feedback(
-        query        = _last_context["query"],
-        section_1961 = _last_context["section_1961"],
-        section_2025 = _last_context["section_2025"],
+        query        = ctx["query"],
+        section_1961 = ctx["section_1961"],
+        section_2025 = ctx["section_2025"],
         rating       = req.rating,
         comment      = req.comment or "",
-        ai_output    = _last_context.get("ai_output", ""),
     )
 
 
@@ -274,14 +275,14 @@ def reload_hints_endpoint():
     return {"status": "reloaded", "sections_loaded": reload_hints()}
 
 @app.get("/debug-last-output")
-def debug_last_output():
-    raw = _last_context.get("ai_output", "")
-    if not raw:
-        return {"error": "No output yet. Run a query first."}
+def debug_last_output(user: dict = Depends(get_current_user)):
+    ctx = _last_context.get(user["user_id"], {})
+    if not ctx:
+        return {"error": "No output yet for this user. Run a query first."}
     return {
-        "length"   : len(raw),
-        "first_500": raw[:500],
-        "markers"  : [l for l in raw.split('\n') if '===' in l or l.startswith('#')],
+        "query"       : ctx.get("query"),
+        "section_1961": ctx.get("section_1961"),
+        "section_2025": ctx.get("section_2025"),
     }
 
 @app.get("/credits")

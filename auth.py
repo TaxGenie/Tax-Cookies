@@ -1,28 +1,46 @@
 """
 auth.py — Tax Cookies Authentication
-Handles OTP generation, Titan SMTP email delivery, and JWT session tokens.
+Handles OTP generation, email delivery via Resend API, and JWT session tokens.
+
+Email delivery uses Resend (https://resend.com) — no SMTP, high deliverability,
+works with corporate Outlook/Exchange servers that block Gmail SMTP.
+
+Setup:
+  1. Sign up at resend.com (free — 3,000 emails/month)
+  2. Add & verify your sending domain (e.g. taxcookies.in) in Resend dashboard
+  3. Get your API key from Resend dashboard → API Keys
+  4. Set in .env:
+       RESEND_API_KEY=re_xxxxxxxxxxxx
+       FROM_EMAIL=noreply@taxcookies.in    ← must be on your verified domain
+       FROM_NAME=Tax Cookies
 """
 import random
 import string
 import smtplib
+import requests
 import jwt
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime, timezone, timedelta
 from database import save_otp, verify_otp, get_or_create_user, create_session, get_session, delete_session
 
-# ── Config — loads from .env file automatically ───────────────────────────────
 import os
 from dotenv import load_dotenv
-load_dotenv()   # reads .env file from the project folder
+load_dotenv()
 
+# ── Resend config (primary) ───────────────────────────────────────────────────
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+FROM_EMAIL     = os.getenv("FROM_EMAIL",     "noreply@taxcookies.in")
+FROM_NAME      = os.getenv("FROM_NAME",      "Tax Cookies")
+
+# ── Gmail SMTP config (fallback — only used if RESEND_API_KEY is not set) ─────
 SMTP_HOST     = os.getenv("SMTP_HOST",     "smtp.gmail.com")
 SMTP_PORT     = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER     = os.getenv("SMTP_USER",     "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-FROM_EMAIL    = SMTP_USER
-FROM_NAME     = os.getenv("FROM_NAME",     "Tax Cookies")
-JWT_SECRET    = os.getenv("JWT_SECRET",    "change-this-to-a-long-random-string-in-production")
+
+# ── JWT ───────────────────────────────────────────────────────────────────────
+JWT_SECRET    = os.getenv("JWT_SECRET", "change-this-to-a-long-random-string-in-production")
 JWT_ALGORITHM = "HS256"
 
 
@@ -37,22 +55,33 @@ def generate_otp(length: int = 6) -> str:
 
 def send_otp_email(email: str) -> tuple[bool, str]:
     """
-    Generate OTP, save to DB, send via Titan SMTP.
+    Generate OTP, save to DB, and send via Resend API (primary) or Gmail SMTP (fallback).
     Returns (success: bool, message: str)
     """
     otp = generate_otp()
+    subject   = "Your Tax Cookies Login Code"
+    html_body = _otp_email_html(otp, email)
+    text_body = (
+        f"Your Tax Cookies OTP is: {otp}\n\n"
+        f"This code expires in 10 minutes.\n\n"
+        f"If you did not request this, ignore this email."
+    )
+
     try:
-        _send_email(
-            to_email=email,
-            subject="Your Tax Cookies Login Code",
-            html_body=_otp_email_html(otp, email),
-            text_body=f"Your Tax Cookies OTP is: {otp}\n\nThis code expires in 10 minutes.\n\nIf you did not request this, ignore this email."
-        )
-        save_otp(email, otp)   # only save after successful send
-        print(f"[Tax Cookies Auth] OTP sent to {email}")
+        if RESEND_API_KEY:
+            print(f"[Tax Cookies Auth] Sending via Resend to {email}...")
+            _send_via_resend(email, subject, html_body, text_body)
+            print(f"[Tax Cookies Auth] Resend delivery confirmed for {email}")
+        else:
+            print("[Tax Cookies Auth] WARNING: RESEND_API_KEY not set in .env — falling back to Gmail SMTP (may not reach corporate inboxes)")
+            _send_via_gmail(email, subject, html_body, text_body)
+            print(f"[Tax Cookies Auth] Gmail SMTP sent to {email}")
+
+        save_otp(email, otp)
         return True, "OTP sent successfully"
+
     except Exception as e:
-        print(f"[Tax Cookies Auth] Email send failed for {email}: {e}")
+        print(f"[Tax Cookies Auth] FAILED for {email}: {type(e).__name__}: {e}")
         return False, f"Failed to send OTP: {str(e)}"
 
 
@@ -125,26 +154,54 @@ def _create_jwt(user_id: int, email: str) -> str:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SMTP
+# RESEND API  (primary sender)
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _send_email(to_email: str, subject: str, html_body: str, text_body: str):
+def _send_via_resend(to_email: str, subject: str, html_body: str, text_body: str):
+    """Send email via Resend HTTP API. Raises on failure."""
+    response = requests.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {RESEND_API_KEY}",
+            "Content-Type":  "application/json",
+        },
+        json={
+            "from":    f"{FROM_NAME} <{FROM_EMAIL}>",
+            "to":      [to_email],
+            "subject": subject,
+            "html":    html_body,
+            "text":    text_body,
+        },
+        timeout=10,
+    )
+    if response.status_code not in (200, 201):
+        raise RuntimeError(
+            f"Resend API error {response.status_code}: {response.text}"
+        )
+    print(f"[Tax Cookies Auth] Resend accepted: {response.json().get('id','—')}")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# GMAIL SMTP  (fallback — may not reach corporate inboxes)
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _send_via_gmail(to_email: str, subject: str, html_body: str, text_body: str):
+    """Send via Gmail SMTP (STARTTLS port 587). Requires App Password in .env."""
     msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"]    = f"{FROM_NAME} <{FROM_EMAIL}>"
-    msg["To"]      = to_email
-    msg["Reply-To"]= FROM_EMAIL
+    msg["Subject"]  = subject
+    msg["From"]     = f"{FROM_NAME} <{SMTP_USER}>"
+    msg["To"]       = to_email
+    msg["Reply-To"] = SMTP_USER
 
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html",  "utf-8"))
 
-    # Gmail uses STARTTLS on port 587
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
         server.ehlo()
         server.starttls()
         server.ehlo()
         server.login(SMTP_USER, SMTP_PASSWORD)
-        server.sendmail(FROM_EMAIL, to_email, msg.as_string())
+        server.sendmail(SMTP_USER, to_email, msg.as_string())
 
 
 # ══════════════════════════════════════════════════════════════════════════════

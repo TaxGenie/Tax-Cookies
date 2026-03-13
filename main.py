@@ -8,6 +8,11 @@ from typing import Optional
 import os
 import uuid
 
+from dotenv import load_dotenv          # ← NEW
+load_dotenv()                           # ← NEW 
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
 from section_mapping import get_section_mapping
 from llm_engine import generate_key_summary, generate_chat_response
 from word_export import export_to_word
@@ -19,6 +24,10 @@ from database import (
 )
 
 from admin_routes import admin_router
+from case_law_routes import case_law_router
+from telegram_routes import tg_router
+from alert_scheduler import run_digest_broadcast, run_alert_digest
+from alerts_routes import alerts_router
 
 try:
     from llm_engine import reload_hints
@@ -51,6 +60,9 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(admin_router)
+app.include_router(case_law_router)
+app.include_router(tg_router)
+app.include_router(alerts_router)
 
 _last_context: dict = {}   # keyed by user_id → their last compare context
 LAST_GENERATED_FILE = None
@@ -72,6 +84,31 @@ class ChatRequest(BaseModel):
     current_section_2025: Optional[str]  = ""
     current_section_1961: Optional[str]  = ""
     session_id:           Optional[str]  = None   # persists chat across reloads
+
+
+# ── Scheduler — digest broadcasts ────────────────────────────────────────────
+scheduler = AsyncIOScheduler(timezone="Asia/Kolkata")
+
+@app.on_event("startup")
+async def start_scheduler():
+    # AsyncIOScheduler natively handles coroutine functions — pass them directly
+    # with args=[]. Do NOT use asyncio.create_task() — it fails when APScheduler
+    # fires the job because there is no running loop in that thread context.
+
+    # Section alerts (keyword-based, per-user) — from alert_scheduler.py
+    scheduler.add_job(run_alert_digest, "interval", hours=1,                                    args=["instant"])
+    scheduler.add_job(run_alert_digest, "cron",     hour=7,  minute=0,                          args=["daily"])
+    scheduler.add_job(run_alert_digest, "cron",     day_of_week="mon", hour=7,  minute=30,      args=["weekly"])
+    # All-judgments digest broadcast (TaxSutra-style email) — from alert_scheduler.py
+    scheduler.add_job(run_digest_broadcast, "cron", hour=8,  minute=0,                          args=["daily"])
+    scheduler.add_job(run_digest_broadcast, "cron", day_of_week="mon", hour=8,  minute=0,       args=["weekly"])
+    scheduler.start()
+    print("[TEJAS] Scheduler started — alerts + digest broadcasts active (IST)")
+
+@app.on_event("shutdown")
+async def stop_scheduler():
+    scheduler.shutdown(wait=False)
+    print("[TEJAS] Scheduler stopped.")
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
@@ -147,6 +184,8 @@ def compare_sections(
         "sec2"               : sections.get("sec2", ""),
         "sec3"               : sections.get("sec3", ""),
         "sec4"               : sections.get("sec4", ""),
+        "sec1961"            : sections.get("sec1961", ""),  # verbatim 1961 Act PDF text
+        "sec2025"            : sections.get("sec2025", ""),  # verbatim 2025 Act PDF text
         "section_number_2025": section_map.get("section_number_2025", ""),
         "session_id"         : new_session_id,   # frontend uses this for subsequent chat
         "credits"            : credits,
@@ -235,7 +274,7 @@ def download_word(token: str = Query(default="")):
         return FileResponse(
             LAST_GENERATED_FILE,
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            filename="TEJAS_Summary.docx",
+            filename="Tax Cookies_Analysis.docx",
             headers={"X-Credits-Remaining": str(remaining)},
         )
     raise HTTPException(status_code=404, detail="No file generated yet.")

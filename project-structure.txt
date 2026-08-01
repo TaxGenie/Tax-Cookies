@@ -1,0 +1,21 @@
+# Project structure
+.
+├── app
+│   ├── __init__.py
+│   ├── main.py
+│   ├── database.py
+│   ├── models.py
+│   ├── schemas.py
+│   ├── crud.py
+│   ├── celery_app.py
+│   └── tasks.py
+├── templates
+│   ├── base.html
+│   └── index.html
+├── static
+│   └── css
+│       └── style.css
+├── .env.example
+├── requirements.txt
+├── docker-compose.yml
+└── README.md
